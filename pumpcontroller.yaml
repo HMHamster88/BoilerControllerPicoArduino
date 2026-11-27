@@ -1,0 +1,550 @@
+# Board: WT32-ETH01 (Wireless-Tag)
+# Definition: definitions/boards/wt32-eth01/manifest.yaml
+substitutions:
+  h_regs:
+    servoValue: 0x00
+    settings:
+      servoMinAngle: 0x02
+      servoMaxAngle: 0x03
+      servoStartAngle: 0x04
+      shutterCloseTemp: 0x06
+      sensorIds_0: 0x08
+      sensorIds_1: 0x0c
+  i_regs:
+    dsTemp_0: 0000
+    dsTemp_1: 0x02
+    termocoupleTemp: 0x04
+    sensorIds_0: 0x06
+    sensorIds_1: 0x0a
+    
+esphome:
+  name: pumpcontroller
+  friendly_name: PumpController
+
+esp32:
+  variant: esp32
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: "pFLjCr62ojKXlYSPQiVB90eju7NTSNC8l9kpmNKg+gc="
+
+ota:
+  - platform: esphome
+
+ethernet:
+  clk: 
+    mode: CLK_EXT_IN
+    pin: GPIO0
+  mdc_pin: GPIO23
+  mdio_pin: GPIO18
+  phy_addr: 1
+  power_pin: GPIO16
+  type: LAN8720
+
+uart:
+  id: uart_bus
+  baud_rate: 38400
+  tx_pin: GPIO17
+  rx_pin: GPIO5
+
+modbus:
+  id: modbus1
+  uart_id: uart_bus
+  
+modbus_controller:
+- id: modbus_device
+  address: 0x1
+  modbus_id: modbus1
+  setup_priority: -10
+  update_interval: 5s
+  on_offline:
+    then:
+      - script.execute: main_script
+      - script.execute: modbus_offline_beep_cycle
+      - logger.log: "modbus_device (OFFLINE)"
+  on_online:
+    then:
+      - script.execute: main_script
+      - script.stop: modbus_offline_beep_cycle
+      - switch.turn_off: buzzer  
+      - logger.log: "modbus_device (ONLINE)"
+
+sensor:
+- platform: modbus_controller
+  web_server:
+      sorting_group_id: sorting_group_temperature
+  modbus_controller_id: modbus_device
+  name: "Температура воды в котле"
+  id: boiler_water_temp
+  register_type: input
+  address: ${i_regs.dsTemp_0}
+  unit_of_measurement: °C
+  value_type: FP32_R
+  on_value:
+    then:
+      - script.execute: main_script
+      - lambda: |-
+          if (isnan(x)) {
+            // Если значение NaN, запускаем скрипт
+            id(beep_twice).execute();
+          }
+  icon: "mdi:coolant-temperature"
+  
+- platform: modbus_controller
+  web_server:
+      sorting_group_id: sorting_group_temperature
+  modbus_controller_id: modbus_device
+  name: "Температура снаружи бойлерной"
+  register_type: input
+  address: ${i_regs.dsTemp_0}
+  unit_of_measurement: °C
+  value_type: FP32_R
+  
+- platform: modbus_controller
+  web_server:
+      sorting_group_id: sorting_group_temperature
+  modbus_controller_id: modbus_device
+  name: "Температура выхлопа"
+  register_type: input
+  address: ${i_regs.termocoupleTemp}
+  unit_of_measurement: °C
+  value_type: FP32_R
+  icon: "mdi:fire"
+  
+- platform: dallas_temp
+  web_server:
+      sorting_group_id: sorting_group_temperature
+  #address: 0x1234567812345628
+  index: 0
+  name: "Температура на входе вторичного контура"
+  update_interval: 5s
+  
+- platform: dallas_temp
+  web_server:
+      sorting_group_id: sorting_group_temperature
+  index: 1
+  name: "Температура на выходе вторичного контура"
+  update_interval: 5s
+
+  
+number:
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+      sorting_weight: 0
+    name: "Температура закрытия заслонки "
+    id: close_shutter_temp
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 65
+    mode: BOX
+    restore_value: true
+    
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+      sorting_weight: 10
+    name: "Процент закрытия заслонки  "
+    id: close_shutter_value
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 40
+    mode: BOX
+    restore_value: true
+
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+      sorting_weight: 20
+    name: "Температура открытия заслонки  "
+    id: open_shutter_temp
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 55
+    mode: BOX
+    restore_value: true
+
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+      sorting_weight: 30
+    name: "Процент открытия заслонки2"
+    id: open_shutter_value
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 70
+    mode: BOX
+    restore_value: true
+    
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+      sorting_weight: 40
+    name: "Температура включения насоса"
+    id: pump_turn_on_temp
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 55
+    mode: BOX
+    restore_value: true
+    
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+      sorting_weight: 50
+    name: "Температура выключения насоса"
+    id: pump_turn_off_temp
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 35
+    mode: BOX
+    restore_value: true
+    
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp_sensors
+      sorting_weight: 60
+    name: "Индекс подключенного датчика температуры"
+    id: set_sensor_connected_id_index
+    min_value: 0
+    max_value: 1
+    step: 1
+    optimistic: true
+    mode: BOX
+    
+  - platform: modbus_controller
+    web_server:
+      sorting_group_id: sorting_group_controls
+    modbus_controller_id: modbus_device
+    name: "Заслонка"
+    id: shutter_servo
+    register_type: holding
+    address: ${h_regs.servoValue}
+    value_type: U_WORD
+    min_value: 0
+    max_value: 100
+    step: 1
+    use_write_multiple: false
+    icon: "mdi:valve"
+    
+  - platform: modbus_controller
+    web_server:
+      sorting_group_id: sorting_group_settings_shutter
+    modbus_controller_id: modbus_device
+    id: shutter_min_anlge
+    name: "Заслонка минимальный угол"
+    register_type: holding
+    address: ${h_regs.settings.servoMinAngle}
+    value_type: U_WORD
+    min_value: 0
+    max_value: 180
+    step: 1
+    use_write_multiple: false
+    
+  - platform: modbus_controller
+    web_server:
+      sorting_group_id: sorting_group_settings_shutter
+    modbus_controller_id: modbus_device
+    id: shutter_max_anlge
+    name: "Заслонка максимальный угол"
+    register_type: holding
+    address:  ${h_regs.settings.servoMaxAngle}
+    value_type: U_WORD
+    min_value: 0
+    max_value: 180
+    step: 1
+    use_write_multiple: false
+    
+  - platform: modbus_controller
+    web_server:
+      sorting_group_id: sorting_group_settings_shutter
+    modbus_controller_id: modbus_device
+    id: shutter_start_angle
+    name: "Заслонка угол при запуске1"
+    register_type: holding
+    address:  ${h_regs.settings.servoStartAngle}
+    value_type: U_WORD
+    min_value: 0
+    max_value: 180
+    step: 1
+    use_write_multiple: false
+    
+  - platform: modbus_controller
+    web_server:
+      sorting_group_id: sorting_group_settings_temp
+    modbus_controller_id: modbus_device
+    id: shutter_full_close_temp
+    name: "Температура полного закрытия заслонки при перегреве"
+    register_type: holding
+    address:  ${h_regs.settings.shutterCloseTemp}
+    value_type: FP32_R
+    min_value: 0
+    max_value: 100
+    step: 1
+    use_write_multiple: false
+    mode: BOX
+    
+button:
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings
+    name: "Сохранить настройки контроллера котла"
+    on_press:
+      - modbus_client.send:
+          address: 0x01
+          pdu: [0x64, 0x00]
+    icon: "mdi:content-save"
+  
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp_sensors
+    name: "Установить ID датчика воды бойлера"
+    on_press:
+      - script.execute:
+          id: set_sensor_id
+          sensor_index: 1
+          
+  - platform: template
+    web_server:
+      sorting_group_id: sorting_group_settings_temp_sensors
+    name: "Установить ID датчика снаружи бойлерной"
+    on_press:
+      - script.execute:
+          id: set_sensor_id
+          sensor_index: 0
+
+text_sensor:  
+- name: "ID датчика 0"
+  web_server:
+      sorting_group_id: sorting_group_sensor_ids
+  platform: modbus_controller
+  modbus_controller_id: modbus_device
+  register_type: input
+  address: ${i_regs.sensorIds_0}
+  raw_encode: HEXBYTES
+  response_size: 8
+  
+- name: "ID датчика 1"
+  web_server:
+      sorting_group_id: sorting_group_sensor_ids
+  platform: modbus_controller
+  modbus_controller_id: modbus_device
+  register_type: input
+  address: ${i_regs.sensorIds_1}
+  raw_encode: HEXBYTES
+  response_size: 8
+  
+- name: "ID датчика воды бойлера"
+  web_server:
+      sorting_group_id: sorting_group_settings_temp_sensors
+  platform: modbus_controller
+  modbus_controller_id: modbus_device
+  register_type: holding
+  address: ${h_regs.settings.sensorIds_0}
+  raw_encode: HEXBYTES
+  response_size: 8
+  
+- name: "ID датчика снаружи бойлерной"
+  web_server:
+      sorting_group_id: sorting_group_settings_temp_sensors
+  platform: modbus_controller
+  modbus_controller_id: modbus_device
+  register_type: holding
+  address:  ${h_regs.settings.sensorIds_1}
+  raw_encode: HEXBYTES
+  response_size: 8
+
+binary_sensor:   
+  - platform: gpio
+    web_server:
+      sorting_group_id: sorting_group_other
+    name: "Кнопка крана"
+    pin:
+      number: GPIO36
+      mode:
+        input: true
+      inverted: true
+    filters:
+      - delayed_on: 10ms
+      - delayed_off: 10ms
+    on_press:
+      - switch.toggle: valve_switch
+    internal: true
+  - platform: gpio
+    web_server:
+      sorting_group_id: sorting_group_other
+    name: "Кнопка насоса"
+    pin:
+      number: GPIO39
+      mode:
+        input: true
+      inverted: true
+    filters:
+      - delayed_on: 10ms
+      - delayed_off: 10ms
+    on_press:
+      - switch.toggle: pump_switch
+    internal: true
+
+switch:
+  - platform: template
+    name: "Включать электрокотёл при остывании угольного"
+    id: switch_valve_on_boiler_cooled
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    
+  - platform: gpio
+    web_server:
+      sorting_group_id: sorting_group_controls
+    id: valve_switch
+    name: "Реле крана"
+    pin: GPIO33
+    icon: "mdi:pipe-valve"
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: gpio
+    web_server:
+      sorting_group_id: sorting_group_controls
+    id: pump_switch
+    name: "Реле насоса"
+    pin: GPIO32
+    icon: "mdi:pump"
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: gpio
+    web_server:
+      sorting_group_id: sorting_group_other
+    id: buzzer
+    name: "Buzzer"
+    pin: GPIO02
+    icon: "mdi:speaker-wireless"
+    internal: true
+
+one_wire:
+  - platform: gpio
+    pin: GPIO04
+
+script:
+  - id: modbus_offline_beep_cycle
+    mode: restart
+    then:
+      - while:
+          condition:
+            lambda: 'return true;'
+          then:
+            - switch.turn_on: buzzer
+            - delay: 200ms
+            - switch.turn_off: buzzer
+            - delay: 800ms
+  - id: beep_twice
+    then:
+      - switch.turn_on: buzzer
+      - delay: 200ms
+      - switch.turn_off: buzzer
+      - delay: 200ms
+      - switch.turn_on: buzzer
+      - delay: 200ms
+      - switch.turn_off: buzzer
+      - delay: 800ms
+  - id: set_sensor_id
+    parameters:
+      sensor_index: int
+    then:
+      - lambda: |-
+          auto *hub = id(modbus1); 
+          auto *device = id(modbus_device);
+          uint8_t address = device->device_address();
+          uint8_t sensorId = sensor_index;
+          uint8_t connectedSensorId = id(set_sensor_connected_id_index).state;
+          std::vector<uint8_t> my_pdu = {0x65, sensorId, connectedSensorId};
+          hub->queue_pdu(address, my_pdu);
+  - id: main_script
+    then:
+      - lambda: |
+          #define MAIN_SCRIPT_TAG "MainScript"
+          auto modbusDevice = id(modbus_device);
+          bool modbusOffline = modbusDevice->get_module_offline();
+          float boilerTemp = id(boiler_water_temp).state;
+          bool noConnectionMode = modbusOffline || std::isnan(boilerTemp);
+          ESP_LOGD(MAIN_SCRIPT_TAG, "Alarm mode: %d", noConnectionMode);
+          auto pump = id(pump_switch);
+          auto valve = id(valve_switch);
+          if (noConnectionMode) {
+            pump->turn_on();
+            valve->turn_off();
+            return;
+          }
+
+          auto shutter = id(shutter_servo);
+
+          if (boilerTemp < id(open_shutter_temp).state && shutter->state < id(open_shutter_value).state) {
+            auto call = shutter->make_call();
+            call.set_value(id(open_shutter_value).state);
+            call.perform();
+          } else if(boilerTemp > id(close_shutter_temp).state && 
+            boilerTemp < id(shutter_full_close_temp).state && 
+            shutter->state > id(close_shutter_value).state) {
+            auto call = shutter->make_call();
+            call.set_value(id(close_shutter_value).state);
+            call.perform();
+          }
+          
+          if (boilerTemp > id(pump_turn_on_temp).state) {
+            pump->turn_on();
+            valve->turn_off();
+            return;
+          }
+          
+          if (boilerTemp < id(pump_turn_off_temp).state) {
+            if(id(switch_valve_on_boiler_cooled).state) {
+              valve->turn_on();
+            } else {
+              pump->turn_off();
+            }
+          }
+web_server:
+  version: 3
+  auth:
+    password: apraksin
+    username: apraksin
+  sorting_groups:
+    - id: sorting_group_temperature
+      name: "Температура"
+      sorting_weight: 10
+    - id: sorting_group_controls
+      name: "Управление"
+      sorting_weight: 20
+    - id: sorting_group_settings
+      name: "Настройки"
+      sorting_weight: 30
+    - id: sorting_group_settings_shutter
+      name: "Настройки заслонки"
+      sorting_weight: 31
+    - id: sorting_group_settings_temp
+      name: "Настройки температуры"
+      sorting_weight: 32
+    - id: sorting_group_settings_temp_sensors
+      name: "Настройки  Датчиков DS18"
+      sorting_weight: 33
+    - id: sorting_group_sensor_ids
+      name: "ID подключенных Датчиков DS18"
+      sorting_weight: 40
+    - id: sorting_group_other
+      name: "Остальное"
+      sorting_weight: 50
+    
