@@ -1,0 +1,1 @@
+esphome run pumpcontroller.yaml --device 192.168.0.12

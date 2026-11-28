@@ -31,7 +31,7 @@ logger:
 
 api:
   encryption:
-    key: "pFLjCr62ojKXlYSPQiVB90eju7NTSNC8l9kpmNKg+gc="
+    key: !secret api_key
 
 ota:
   - platform: esphome
@@ -405,6 +405,18 @@ binary_sensor:
 
 switch:
   - platform: template
+    name: "Автоматическое управление"
+    id: auto_controll
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: template
+    name: "Пищалка"
+    id: buzzer_enabled
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: template
     name: "Включать электрокотёл при остывании угольного"
     id: switch_valve_on_boiler_cooled
     optimistic: true
@@ -447,20 +459,30 @@ script:
           condition:
             lambda: 'return true;'
           then:
+             - if:
+                condition:
+                  switch.is_on: buzzer_enabled
+                then:
+                  - switch.turn_on: buzzer
+                  - delay: 200ms
+                  - switch.turn_off: buzzer
+                  - delay: 800ms
+                else:
+                  - delay: 2s
+  - id: beep_twice
+    then:
+      - if:
+          condition:
+            switch.is_on: buzzer_enabled
+          then:
+            - switch.turn_on: buzzer
+            - delay: 200ms
+            - switch.turn_off: buzzer
+            - delay: 200ms
             - switch.turn_on: buzzer
             - delay: 200ms
             - switch.turn_off: buzzer
             - delay: 800ms
-  - id: beep_twice
-    then:
-      - switch.turn_on: buzzer
-      - delay: 200ms
-      - switch.turn_off: buzzer
-      - delay: 200ms
-      - switch.turn_on: buzzer
-      - delay: 200ms
-      - switch.turn_off: buzzer
-      - delay: 800ms
   - id: set_sensor_id
     parameters:
       sensor_index: int
@@ -477,6 +499,9 @@ script:
     then:
       - lambda: |
           #define MAIN_SCRIPT_TAG "MainScript"
+          if(!id(auto_controll).state) {
+            return;
+          }
           auto modbusDevice = id(modbus_device);
           bool modbusOffline = modbusDevice->get_module_offline();
           float boilerTemp = id(boiler_water_temp).state;
@@ -520,8 +545,8 @@ script:
 web_server:
   version: 3
   auth:
-    password: apraksin
-    username: apraksin
+    password: !secret web_password
+    username: !secret web_username
   sorting_groups:
     - id: sorting_group_temperature
       name: "Температура"
