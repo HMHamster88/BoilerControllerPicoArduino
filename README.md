@@ -216,6 +216,45 @@ MAX485 с `DE`/`~RE`, направление в ESPHome задаётся пар�
 `sensorIndex`: порядковый номер найденного на шине DS18B20 (0…N-1), его печатает
 прошивка в USB-порт при старте.
 
+### Проверка карты при сборке
+
+Адреса заданы в `src/RegisterMap.h` и проверяются на этапе компиляции:
+
+- `static_assert` в `src/ModbusRegisters.h` сверяет каждый макрос с реальным
+  `offsetof` структуры. Если изменить состав `HoldingRegisters` или `Settings`
+  и забыть про адреса, сборка упадёт с сообщением
+  `static assertion failed: map: <поле>`;
+- скрипт `scripts/register_map.py` (подключён через `extra_scripts` в
+  `platformio.ini`) на каждой сборке пересобирает из этого же заголовка:
+  - **`docs/register-map.md`** — таблица регистров для документации;
+  - **`modbus_regs.yaml`** — блок `substitutions` для ESPHome, который
+    подключается в `pumpcontroller.yaml` строкой
+    `substitutions: !include modbus_regs.yaml`;
+- значения дополнительно печатаются в лог сборки через `#pragma message`.
+
+В логе видно:
+
+```text
+[Modbus] register map: docs\register-map.md (7 holding, 5 input)
+[Modbus] ESPHome substitutions: modbus_regs.yaml
+src\ModbusRegisters.h:75:33: note: '#pragma message: [Modbus] holding  servoValue = 0x00'
+...
+```
+
+Файлы `docs/register-map.md` и `modbus_regs.yaml` перезаписываются целиком,
+редактировать их вручную не нужно. `modbus_regs.yaml` нужен ESPHome при сборке,
+поэтому его стоит держать в репозитории — он обновляется при каждой сборке
+прошивки Pico. Сообщения `#pragma message` появляются при перекомпиляции
+заголовка (после его изменения или `pio run -t clean`), а сами файлы
+обновляются при каждом запуске сборки. Отфильтровать вывод:
+
+```bash
+pio run 2>&1 | Select-String Modbus      # Windows PowerShell
+pio run 2>&1 | grep Modbus               # Linux/macOS
+```
+
+Та же карта доступна в рантайме командой `regs` по USB-порту.
+
 ## Логика работы прошивки
 
 1. **Раз в 5 секунд** опрашиваются DS18B20 (разрешение 12 бит) и MAX6675.
@@ -264,6 +303,11 @@ pio device monitor -b 115200
   пищалка периодически пищит;
 - веб-интерфейс ESPHome (`web_server`) с группами настроек.
 
+Адреса Modbus-регистров не прописаны в конфиге вручную: они приходят из
+`modbus_regs.yaml`, который генерируется при сборке прошивки Pico
+(`substitutions: !include modbus_regs.yaml`). Если файла нет, сначала выполните
+`pio run` в корне проекта.
+
 Сборка и заливка:
 
 ```bash
@@ -288,14 +332,19 @@ web_password: "пароль"
 ├── README.md                 # этот файл
 ├── src/
 │   ├── main.cpp              # прошивка: Modbus, датчики, серво, кнопки
-│   ├── ModbusRegisters.h     # структуры holding/input регистров
+│   ├── ModbusRegisters.h     # структуры регистров + static_assert карты
+│   ├── RegisterMap.h         # адреса регистров (источник docs/register-map.md)
 │   ├── Settings.h            # настройки в EEPROM
 │   └── Servo.h               # ШИМ-драйвер сервопривода (RP2040 PWM)
+├── scripts/
+│   └── register_map.py       # генерация docs/register-map.md при сборке
 ├── docs/
 │   ├── schematic.svg         # схема подключения контроллера котла
 │   ├── pumpcontroller-schematic.svg  # схема PumpController (WT32-ETH01)
+│   ├── register-map.md       # сгенерированная карта Modbus-регистров
 │   └── rs485-bus.svg         # топология шины RS-485
 ├── pumpcontroller.yaml       # ESPHome-конфигурация PumpController
+├── modbus_regs.yaml          # сгенерированные substitutions для ESPHome
 └── install-pump.bat          # сборка/заливка ESPHome-контроллера
 ```
 

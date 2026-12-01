@@ -1,22 +1,7 @@
 # Board: WT32-ETH01 (Wireless-Tag)
 # Definition: definitions/boards/wt32-eth01/manifest.yaml
-substitutions:
-  h_regs:
-    servoValue: 0x00
-    settings:
-      servoMinAngle: 0x02
-      servoMaxAngle: 0x03
-      servoStartAngle: 0x04
-      shutterCloseTemp: 0x06
-      sensorIds_0: 0x08
-      sensorIds_1: 0x0c
-  i_regs:
-    dsTemp_0: 0000
-    dsTemp_1: 0x02
-    termocoupleTemp: 0x04
-    sensorIds_0: 0x06
-    sensorIds_1: 0x0a
-    
+substitutions: !include modbus_regs.yaml
+
 esphome:
   name: pumpcontroller
   friendly_name: PumpController

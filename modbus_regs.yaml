@@ -1,0 +1,21 @@
+# Сгенерировано автоматически из src/RegisterMap.h (scripts/register_map.py).
+# Не редактировать вручную.
+#
+# Подключение в pumpcontroller.yaml:
+#   substitutions: !include modbus_regs.yaml
+
+h_regs:
+  servoValue: 0x00
+  settings:
+    servoMinAngle: 0x02
+    servoMaxAngle: 0x03
+    servoStartAngle: 0x04
+    shutterCloseTemp: 0x06
+    sensorIds_0: 0x08
+    sensorIds_1: 0x0C
+i_regs:
+  dsTemp_0: 0x00
+  dsTemp_1: 0x02
+  termocoupleTemp: 0x04
+  sensorIds_0: 0x06
+  sensorIds_1: 0x0A
