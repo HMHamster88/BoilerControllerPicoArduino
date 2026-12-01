@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1200" height="460" fill="#ffffff"/>
+
+  <text x="40" y="42" font-size="20" font-weight="bold" fill="#1b1b1b">Шина RS-485: контроллер котла ↔ PumpController</text>
+
+  <!-- node A -->
+  <rect x="60" y="110" width="220" height="190" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="170" y="142" text-anchor="middle" font-size="13" font-weight="bold" fill="#1b5e20">Контроллер котла</text>
+  <text x="170" y="164" text-anchor="middle" font-size="11" fill="#1b1b1b">Raspberry Pi Pico</text>
+  <text x="170" y="182" text-anchor="middle" font-size="11" fill="#1b1b1b">+ модуль MAX485</text>
+  <text x="170" y="208" text-anchor="middle" font-size="10" fill="#555555">GP0 → TXD, GP1 ← RXD</text>
+  <text x="170" y="226" text-anchor="middle" font-size="10" fill="#555555">автонаправление</text>
+  <text x="170" y="252" text-anchor="middle" font-size="10" fill="#555555">Modbus slave, ID 1</text>
+
+  <!-- node B -->
+  <rect x="920" y="110" width="220" height="190" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="1030" y="142" text-anchor="middle" font-size="13" font-weight="bold" fill="#1b5e20">PumpController</text>
+  <text x="1030" y="164" text-anchor="middle" font-size="11" fill="#1b1b1b">WT32-ETH01 (ESPHome)</text>
+  <text x="1030" y="182" text-anchor="middle" font-size="11" fill="#1b1b1b">+ модуль MAX485</text>
+  <text x="1030" y="208" text-anchor="middle" font-size="10" fill="#555555">UART2: GPIO17 / GPIO5</text>
+  <text x="1030" y="226" text-anchor="middle" font-size="10" fill="#555555">flow_control_pin</text>
+  <text x="1030" y="252" text-anchor="middle" font-size="10" fill="#555555">Modbus master, ID 1</text>
+
+  <!-- bus -->
+  <line x1="280" y1="170" x2="920" y2="170" stroke="#1f7a1f" stroke-width="2"/>
+  <line x1="280" y1="210" x2="920" y2="210" stroke="#1f7a1f" stroke-width="2"/>
+  <line x1="280" y1="245" x2="920" y2="245" stroke="#999999" stroke-width="1.5" stroke-dasharray="6 5"/>
+
+  <text x="600" y="162" text-anchor="middle" font-size="12" fill="#1f7a1f">A (D+)</text>
+  <text x="600" y="228" text-anchor="middle" font-size="12" fill="#1f7a1f">B (D−)</text>
+  <text x="600" y="263" text-anchor="middle" font-size="10" fill="#777777">общий GND (третий провод)</text>
+
+  <!-- built-in terminators -->
+  <text x="170" y="272" text-anchor="middle" font-size="9.5" fill="#777777">терминатор 120 Ω встроен</text>
+  <text x="1030" y="272" text-anchor="middle" font-size="9.5" fill="#777777">терминатор 120 Ω встроен</text>
+
+  <!-- notes -->
+  <text x="600" y="300" text-anchor="middle" font-size="12" fill="#555555">витая пара (CAT5/CAT6), длина линии — до 1200 м</text>
+  <text x="600" y="322" text-anchor="middle" font-size="10" fill="#888888">экран соединять с GND только с одной стороны</text>
+
+  <text x="600" y="374" text-anchor="middle" font-size="11" fill="#555555">Терминаторы 120 Ω уже встроены в модули на обоих концах — внешние резисторы добавлять не нужно.</text>
+  <text x="600" y="396" text-anchor="middle" font-size="11" fill="#555555">Соединение: A↔A, B↔B. Параметры порта: 38400 бит/с, 8N1, адрес устройства 1.</text>
+</svg>
