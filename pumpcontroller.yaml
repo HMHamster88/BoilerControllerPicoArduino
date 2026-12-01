@@ -101,7 +101,7 @@ sensor:
   modbus_controller_id: modbus_device
   name: "Температура снаружи бойлерной"
   register_type: input
-  address: ${i_regs.dsTemp_0}
+  address: ${i_regs.dsTemp_1}
   unit_of_measurement: °C
   value_type: FP32_R
   
@@ -319,7 +319,7 @@ button:
     on_press:
       - script.execute:
           id: set_sensor_id
-          sensor_index: 1
+          sensor_index: 0
           
   - platform: template
     web_server:
@@ -328,7 +328,7 @@ button:
     on_press:
       - script.execute:
           id: set_sensor_id
-          sensor_index: 0
+          sensor_index: 1
 
 text_sensor:  
 - name: "ID датчика 0"
